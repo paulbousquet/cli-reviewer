@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Overleaf Review Workflow</title>
+  <style>
+    :root {
+      --bg: #0d1118;
+      --panel: #151b26;
+      --panel-2: #1b2433;
+      --line: #2d3647;
+      --text: #edf2ff;
+      --muted: #95a3c0;
+      --accent: #7cc9ff;
+      --accent-2: #1a2637;
+      --accept: #57d1a9;
+      --reject: #ff8d8d;
+      --warning: #f4cb77;
+      --content: #f3aa63;
+      --shadow: 0 16px 44px rgba(0, 0, 0, 0.32);
+      --radius: 16px;
+      --mono: "Cascadia Code", Consolas, monospace;
+      --sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: var(--sans);
+      background:
+        radial-gradient(circle at top right, rgba(124, 201, 255, 0.1), transparent 28%),
+        radial-gradient(circle at bottom left, rgba(87, 209, 169, 0.07), transparent 24%),
+        var(--bg);
+    }
+
+    .page {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .header {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: clamp(2rem, 4vw, 3rem);
+      letter-spacing: -0.04em;
+    }
+
+    .header p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 78ch;
+    }
+
+    .status {
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 10px 14px;
+      background: rgba(21, 27, 38, 0.78);
+      color: var(--muted);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+    }
+
+    .status::before {
+      content: "";
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      opacity: 0.2;
+      background: currentColor;
+    }
+
+    .status[data-state="loading"] {
+      color: var(--text);
+      border-color: rgba(124, 201, 255, 0.42);
+      background: rgba(124, 201, 255, 0.1);
+    }
+
+    .status[data-state="loading"]::before {
+      opacity: 1;
+      background: transparent;
+      border: 2px solid rgba(124, 201, 255, 0.28);
+      border-top-color: var(--accent);
+      animation: status-spin 0.8s linear infinite;
+    }
+
+    .status[data-state="success"] {
+      color: #dfffee;
+      border-color: rgba(87, 209, 169, 0.42);
+      background: rgba(87, 209, 169, 0.18);
+    }
+
+    .status[data-state="success"]::before {
+      opacity: 1;
+      background: var(--accept);
+      box-shadow: 0 0 0 4px rgba(87, 209, 169, 0.18);
+    }
+
+    .status[data-state="error"] {
+      color: #ffe2e2;
+      border-color: rgba(255, 141, 141, 0.4);
+      background: rgba(255, 141, 141, 0.12);
+    }
+
+    .status[data-state="error"]::before {
+      opacity: 1;
+      background: var(--reject);
+      box-shadow: 0 0 0 4px rgba(255, 141, 141, 0.14);
+    }
+
+    @keyframes status-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .stack {
+      display: grid;
+      gap: 18px;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(27, 36, 51, 0.97), rgba(21, 27, 38, 0.98));
+      box-shadow: var(--shadow);
+    }
+
+    .panel-card {
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+    }
+
+    h2,
+    h3,
+    h4 {
+      margin: 0;
+      letter-spacing: -0.03em;
+    }
+
+    .subsection {
+      display: grid;
+      gap: 12px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(45, 54, 71, 0.7);
+    }
+
+    .field,
+    .field-group,
+    .meta-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    label {
+      color: var(--muted);
+      font-size: 0.91rem;
+    }
+
+    input[type="text"],
+    textarea,
+    select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 11px 13px;
+      font: inherit;
+      color: var(--text);
+      background: rgba(10, 13, 20, 0.78);
+    }
+
+    select {
+      appearance: none;
+      background:
+        linear-gradient(45deg, transparent 50%, var(--muted) 50%) calc(100% - 18px) calc(50% - 2px) / 7px 7px no-repeat,
+        linear-gradient(135deg, var(--muted) 50%, transparent 50%) calc(100% - 13px) calc(50% - 2px) / 7px 7px no-repeat,
+        rgba(10, 13, 20, 0.78);
+      padding-right: 34px;
+    }
+
+    textarea {
+      min-height: 120px;
+      resize: vertical;
+      line-height: 1.55;
+      font-family: var(--mono);
+    }
+
+    .prompt-view {
+      min-height: 220px;
+    }
+
+    .editor-textarea {
+      min-height: 62vh;
+    }
+
+    .replacement-editor {
+      min-height: 104px;
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 0;
+      border-radius: 999px;
+      padding: 8px 13px;
+      background: var(--accent);
+      color: #08111a;
+      font: inherit;
+      font-size: 0.92rem;
+      font-weight: 650;
+      cursor: pointer;
+      transition: transform 120ms ease, opacity 120ms ease, box-shadow 120ms ease;
+      box-shadow: 0 8px 22px rgba(124, 201, 255, 0.16);
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button.secondary {
+      background: rgba(12, 16, 24, 0.6);
+      color: var(--text);
+      border: 1px solid var(--line);
+      box-shadow: none;
+    }
+
+    button.accept {
+      background: var(--accept);
+      box-shadow: 0 8px 22px rgba(87, 209, 169, 0.18);
+    }
+
+    button.reject {
+      background: rgba(255, 141, 141, 0.08);
+      color: var(--reject);
+      border: 1px solid rgba(255, 141, 141, 0.28);
+      box-shadow: none;
+    }
+
+    button:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .badge-row,
+    .filter-row,
+    .checkbox-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .mode-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 15px;
+      border: 1px solid rgba(124, 201, 255, 0.28);
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(124, 201, 255, 0.08), rgba(14, 19, 29, 0.32));
+    }
+
+    .mode-copy {
+      display: grid;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .mode-copy strong {
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .switch-shell {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-weight: 650;
+      flex-shrink: 0;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-flex;
+      width: 54px;
+      height: 31px;
+    }
+
+    .switch input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .slider {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255, 141, 141, 0.14);
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+      transition: background 140ms ease, border-color 140ms ease;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      background: #f8fbff;
+      transition: transform 140ms ease;
+    }
+
+    .switch input:checked + .slider {
+      background: rgba(87, 209, 169, 0.22);
+      border-color: rgba(87, 209, 169, 0.34);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(23px);
+    }
+
+    .badge,
+    .filter-chip,
+    .checkbox-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(10, 13, 20, 0.45);
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .filter-chip {
+      cursor: pointer;
+      font-weight: 600;
+      transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+    }
+
+    .filter-chip.active {
+      background: rgba(124, 201, 255, 0.12);
+      color: var(--text);
+      border-color: rgba(124, 201, 255, 0.34);
+    }
+
+    .checkbox-chip input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+    }
+
+    .prompt-panel {
+      display: none;
+    }
+
+    .prompt-panel.open {
+      display: grid;
+      gap: 10px;
+    }
+
+    .meta-list div {
+      color: var(--muted);
+      font-size: 0.91rem;
+      overflow-wrap: anywhere;
+    }
+
+    .warning-box {
+      display: none;
+      gap: 6px;
+      border: 1px solid rgba(244, 203, 119, 0.34);
+      border-radius: 14px;
+      padding: 12px 13px;
+      background: rgba(244, 203, 119, 0.08);
+      color: var(--warning);
+    }
+
+    .warning-box.open {
+      display: grid;
+    }
+
+    .done-box {
+      display: none;
+      gap: 6px;
+      border: 1px solid rgba(87, 209, 169, 0.34);
+      border-radius: 14px;
+      padding: 12px 13px;
+      background: rgba(87, 209, 169, 0.12);
+      color: #dfffee;
+    }
+
+    .done-box.open {
+      display: grid;
+    }
+
+    .queue-header {
+      display: grid;
+      gap: 10px;
+    }
+
+    .queue-header-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .queue-header-copy {
+      display: grid;
+      gap: 6px;
+    }
+
+    .action-row {
+      justify-content: center;
+      align-items: center;
+    }
+
+    .action-row button {
+      min-width: 220px;
+      padding: 12px 20px;
+      font-size: 0.97rem;
+    }
+
+    .suggestions-panel {
+      padding: 18px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .suggestion-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .suggestion-card {
+      display: grid;
+      gap: 12px;
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(10, 13, 20, 0.44);
+    }
+
+    .suggestion-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .suggestion-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .pill.pending {
+      color: var(--warning);
+      border-color: rgba(244, 203, 119, 0.34);
+    }
+
+    .pill.accepted {
+      color: var(--accept);
+      border-color: rgba(87, 209, 169, 0.34);
+    }
+
+    .pill.rejected {
+      color: var(--reject);
+      border-color: rgba(255, 141, 141, 0.28);
+    }
+
+    .pill.grammar {
+      color: var(--accent);
+      border-color: rgba(124, 201, 255, 0.34);
+    }
+
+    .pill.style {
+      color: var(--warning);
+      border-color: rgba(244, 203, 119, 0.34);
+    }
+
+    .pill.content {
+      color: var(--content);
+      border-color: rgba(243, 170, 99, 0.34);
+    }
+
+    .diff-grid {
+      display: grid;
+      gap: 8px;
+    }
+
+    .diff-label {
+      font-size: 0.77rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .diff-box {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 11px 12px;
+      background: rgba(27, 36, 51, 0.72);
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: var(--mono);
+      font-size: 0.92rem;
+      line-height: 1.66;
+    }
+
+    .diff-before {
+      border-left: 3px solid rgba(255, 141, 141, 0.58);
+    }
+
+    .diff-after {
+      border-left: 3px solid rgba(87, 209, 169, 0.58);
+    }
+
+    .diff-removed {
+      color: #ffc4c4;
+      background: rgba(255, 141, 141, 0.18);
+      border-radius: 4px;
+      padding: 0 1px;
+      font-weight: 700;
+    }
+
+    .diff-added {
+      color: #c7ffe8;
+      background: rgba(87, 209, 169, 0.18);
+      border-radius: 4px;
+      padding: 0 1px;
+      font-weight: 700;
+    }
+
+    .suggestion-edit-grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .empty {
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+      border: 1px dashed var(--line);
+      border-radius: 14px;
+      background: rgba(10, 13, 20, 0.26);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(4, 8, 13, 0.74);
+      backdrop-filter: blur(10px);
+    }
+
+    .overlay.open {
+      display: flex;
+    }
+
+    .document-modal {
+      width: min(1380px, 100%);
+      max-height: 92vh;
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+      overflow: hidden;
+    }
+
+    .modal-header,
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .editor-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      min-height: 0;
+    }
+
+    .editor-pane {
+      display: grid;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .drawer-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 950;
+      display: none;
+      background: rgba(4, 8, 13, 0.34);
+    }
+
+    .drawer-overlay.open {
+      display: block;
+    }
+
+    .runs-drawer {
+      position: fixed;
+      top: 0;
+      right: -430px;
+      z-index: 1001;
+      width: min(410px, 94vw);
+      height: 100vh;
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+      overflow-y: auto;
+      transition: right 180ms ease;
+    }
+
+    .runs-drawer.open {
+      right: 0;
+    }
+
+    .run-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .run-list button {
+      width: 100%;
+      justify-content: flex-start;
+      text-align: left;
+    }
+
+    @media (max-width: 1100px) {
+      .editor-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .page {
+        padding: 16px;
+      }
+
+      .overlay {
+        padding: 10px;
+      }
+
+      .mode-box {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .action-row button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="header">
+      <h1>Overleaf Review Workflow</h1>
+      <p>Stage a local LaTeX file, generate suggestions with Codex or Claude, review them in a single queue, edit them when needed, and publish only the approved changes back to the Dropbox-backed source file.</p>
+      <div class="status" id="status">Ready.</div>
+    </div>
+
+    <div class="stack">
+      <div class="panel panel-card">
+        <h2>Create Review Run</h2>
+        <div class="field">
+          <label for="sourcePath">Source `.tex` path</label>
+          <input id="sourcePath" type="text" placeholder="C:\Users\...\Dropbox\Apps\Overleaf\project\paper.tex">
+        </div>
+        <div class="row">
+          <button id="createRunBtn">Stage Latest File</button>
+          <button id="refreshRunBtn" class="secondary" disabled>Refresh Active Run</button>
+          <button id="viewDocumentsBtn" class="secondary" disabled>View Staged vs Accepted</button>
+          <button id="toggleRunsBtn" class="secondary">Recent Runs</button>
+        </div>
+        <div class="small">Staging syncs from Overleaf first when the file belongs to a linked Dropbox project. Refresh detects whether the Dropbox-backed source changed during review.</div>
+        <div class="warning-box" id="runWarning"></div>
+        <div class="meta-list" id="runMeta"></div>
+      </div>
+
+      <div class="panel panel-card">
+        <h3>Review Prompt</h3>
+        <div class="small">Choose review dimensions, or leave them all off and write a fully custom brief in Instructions. Then copy a prompt that points Codex or Claude at the staged file and the run-specific `suggestions.json` path.</div>
+        <div class="mode-box">
+          <div class="mode-copy">
+            <strong>Quick Mode</strong>
+            <div class="small">On by default. Keep this on for a single-agent pass. Turn it off only when you want the prompt to tell Codex or Claude to split the document across agent teams or parallel subtasks.</div>
+          </div>
+          <div class="switch-shell">
+            <span id="quickModeLabel">Quick</span>
+            <label class="switch">
+              <input id="quickModeCheckbox" type="checkbox" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="checkbox-grid">
+          <label class="checkbox-chip"><input id="grammarCheckbox" type="checkbox" checked> Grammar</label>
+          <label class="checkbox-chip"><input id="styleCheckbox" type="checkbox" checked> Style</label>
+          <label class="checkbox-chip"><input id="contentCheckbox" type="checkbox" checked> Content</label>
+          <label class="checkbox-chip"><input id="useRejectedHistoryCheckbox" type="checkbox"> Ignore Rejected History</label>
+        </div>
+        <div class="field">
+          <label for="extraInstructions">Instructions</label>
+          <textarea id="extraInstructions" placeholder="Example: prefer conservative edits, focus on economics writing, avoid touching section titles, and skip speculative stylistic rewrites. If Grammar, Style, and Content are all unchecked, this box becomes the full custom review brief."></textarea>
+        </div>
+        <div class="small" id="rejectedHistoryMeta">No active file yet.</div>
+        <div class="row">
+          <button id="copyPromptBtn" class="secondary" disabled>Copy Prompt</button>
+          <button id="togglePromptBtn" class="secondary" disabled>Show Full Prompt</button>
+          <button id="copyStagedPathBtn" class="secondary" disabled>Copy Staged Path</button>
+          <button id="copySuggestionsPathBtn" class="secondary" disabled>Copy Suggestions Path</button>
+        </div>
+        <div id="promptPanel" class="prompt-panel">
+          <textarea id="promptTemplate" class="prompt-view" readonly></textarea>
+        </div>
+
+        <div class="subsection">
+          <h3>Import Suggestions</h3>
+          <div class="meta-list" id="importMeta"></div>
+          <div class="row action-row">
+            <button id="importFileBtn" class="secondary" disabled>Import Suggestions File</button>
+            <button id="publishBtn" disabled>Publish Accepted Changes</button>
+          </div>
+          <div class="small" id="publishHelp">Click import after report is done. Click publish when you're ready to apply the changes.</div>
+        </div>
+      </div>
+
+      <div class="panel suggestions-panel">
+        <div class="queue-header">
+          <div class="queue-header-top">
+            <div class="queue-header-copy">
+              <h2>Suggestion Queue</h2>
+              <div class="small">Accepted and rejected suggestions move to the bottom. Publishing applies only the currently accepted suggestions and leaves the rest in the queue.</div>
+            </div>
+          </div>
+          <div class="badge-row" id="queueBadges"></div>
+          <div class="done-box" id="queueDone"></div>
+          <div class="small">Use the filter chips to focus the queue.</div>
+          <div class="filter-row" id="suggestionFilters"></div>
+        </div>
+        <div id="suggestionList" class="empty">No active review run yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="documentOverlay">
+    <div class="panel document-modal">
+      <div class="modal-header">
+        <div>
+          <h2>Staged vs Accepted</h2>
+          <div class="small">Compare the staged snapshot against what the file would look like if you published the currently accepted suggestions.</div>
+        </div>
+        <button id="closeDocumentsBtn" class="secondary">Close</button>
+      </div>
+      <div class="meta-list" id="documentMeta"></div>
+      <div class="editor-grid">
+        <div class="editor-pane">
+          <h3>Staged Snapshot</h3>
+          <textarea id="stagedText" class="editor-textarea" readonly></textarea>
+        </div>
+        <div class="editor-pane">
+          <h3>Accepted Preview</h3>
+          <textarea id="previewText" class="editor-textarea" readonly></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="drawer-overlay" id="runsOverlay"></div>
+  <aside class="panel runs-drawer" id="runsDrawer">
+    <div class="drawer-header">
+      <div>
+        <h2>Recent Runs</h2>
+        <div class="small">Open a previous staged run without leaving the active queue.</div>
+      </div>
+      <button id="closeRunsBtn" class="secondary">Close</button>
+    </div>
+    <div class="row">
+      <button id="refreshRunsBtn" class="secondary">Refresh Runs</button>
+    </div>
+    <div id="runList" class="run-list"></div>
+  </aside>
+
+  <script>
+    const REVIEW_SETTINGS_KEY = "overleaf-review-settings-v2";
+
+    const statusNode = document.getElementById("status");
+    const sourcePathInput = document.getElementById("sourcePath");
+    const createRunBtn = document.getElementById("createRunBtn");
+    const refreshRunBtn = document.getElementById("refreshRunBtn");
+    const viewDocumentsBtn = document.getElementById("viewDocumentsBtn");
+    const toggleRunsBtn = document.getElementById("toggleRunsBtn");
+    const togglePromptBtn = document.getElementById("togglePromptBtn");
+    const quickModeCheckbox = document.getElementById("quickModeCheckbox");
+    const quickModeLabel = document.getElementById("quickModeLabel");
+    const grammarCheckbox = document.getElementById("grammarCheckbox");
+    const styleCheckbox = document.getElementById("styleCheckbox");
+    const contentCheckbox = document.getElementById("contentCheckbox");
+    const useRejectedHistoryCheckbox = document.getElementById("useRejectedHistoryCheckbox");
+    const extraInstructionsNode = document.getElementById("extraInstructions");
+    const promptPanelNode = document.getElementById("promptPanel");
+    const promptTemplateNode = document.getElementById("promptTemplate");
+    const copyPromptBtn = document.getElementById("copyPromptBtn");
+    const copyStagedPathBtn = document.getElementById("copyStagedPathBtn");
+    const copySuggestionsPathBtn = document.getElementById("copySuggestionsPathBtn");
+    const queueBadgesNode = document.getElementById("queueBadges");
+    const queueDoneNode = document.getElementById("queueDone");
+    const runWarningNode = document.getElementById("runWarning");
+    const runMetaNode = document.getElementById("runMeta");
+    const importMetaNode = document.getElementById("importMeta");
+    const rejectedHistoryMetaNode = document.getElementById("rejectedHistoryMeta");
+    const publishHelpNode = document.getElementById("publishHelp");
+    const importFileBtn = document.getElementById("importFileBtn");
+    const publishBtn = document.getElementById("publishBtn");
+    const suggestionFiltersNode = document.getElementById("suggestionFilters");
+    const suggestionListNode = document.getElementById("suggestionList");
+    const documentOverlay = document.getElementById("documentOverlay");
+    const closeDocumentsBtn = document.getElementById("closeDocumentsBtn");
+    const stagedTextNode = document.getElementById("stagedText");
+    const previewTextNode = document.getElementById("previewText");
+    const documentMetaNode = document.getElementById("documentMeta");
+    const runsOverlay = document.getElementById("runsOverlay");
+    const runsDrawer = document.getElementById("runsDrawer");
+    const closeRunsBtn = document.getElementById("closeRunsBtn");
+    const refreshRunsBtn = document.getElementById("refreshRunsBtn");
+    const runListNode = document.getElementById("runList");
+
+    let currentRunId = null;
+    let currentRun = null;
+    let activeCategoryFilter = "all";
+    let promptVisible = false;
+    let promptDirty = true;
+    let promptRefreshTimer = null;
+
+    function setStatus(message, state = "info") {
+      if (state === true) {
+        state = "error";
+      } else if (state === false || state == null) {
+        state = "info";
+      }
+      statusNode.textContent = message;
+      statusNode.dataset.state = state;
+      if (state === "error") {
+        statusNode.style.color = "var(--reject)";
+      } else if (state === "success") {
+        statusNode.style.color = "#dfffee";
+      } else if (state === "loading") {
+        statusNode.style.color = "var(--text)";
+      } else {
+        statusNode.style.color = "var(--muted)";
+      }
+    }
+
+    function nextFrame() {
+      return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    }
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.detail || "Request failed.");
+      }
+      return data;
+    }
+
+    async function loadPromptTemplate() {
+      const data = await api("/api/prompt-template");
+      promptTemplateNode.value = data.prompt;
+      promptDirty = false;
+    }
+
+    async function loadRunPrompt() {
+      if (!currentRunId) {
+        await loadPromptTemplate();
+        setPromptButtonsDisabled(true);
+        return;
+      }
+      const data = await api(`/api/runs/${currentRunId}/prompt`, {
+        method: "POST",
+        body: JSON.stringify(getPromptSettings()),
+      });
+      promptTemplateNode.value = data.prompt;
+      setPromptButtonsDisabled(false);
+      promptDirty = false;
+    }
+
+    async function loadRuns() {
+      const data = await api("/api/runs");
+      renderRunList(data.runs);
+    }
+
+    async function createRun() {
+      const sourcePath = sourcePathInput.value.trim();
+      if (!sourcePath) {
+        setStatus("Enter a .tex path first.", true);
+        return;
+      }
+      setStatus("Creating staged review run...");
+      try {
+        const run = await api("/api/runs", {
+          method: "POST",
+          body: JSON.stringify({ source_path: sourcePath, sync_before_stage: true }),
+        });
+        currentRunId = run.id;
+        activeCategoryFilter = "all";
+        renderRun(run);
+        await loadRuns();
+        setStatus("Review run created.");
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    }
+
+    async function refreshCurrentRun() {
+      if (!currentRunId) {
+        setStatus("Create or open a review run first.", true);
+        return;
+      }
+      setStatus("Refreshing active run...");
+      try {
+        const run = await api(`/api/runs/${currentRunId}`);
+        renderRun(run);
+        setStatus(run.source_changed_locally
+          ? "The Dropbox-backed source changed after staging. Publish will try a conservative rebase and stop only if a suggestion becomes ambiguous."
+          : "Active run refreshed.");
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    }
+
+    async function openRun(runId) {
+      setStatus("Loading review run...");
+      try {
+        const run = await api(`/api/runs/${runId}`);
+        currentRunId = run.id;
+        if (!["all", "grammar", "style", "content"].includes(activeCategoryFilter)) {
+          activeCategoryFilter = "all";
+        }
+        renderRun(run);
+        setStatus("Review run loaded.");
+        closeRunsDrawer();
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    }
+
+    async function importSuggestionsFile() {
+      if (!currentRunId) {
+        setStatus("Create or open a review run first.", true);
+        return;
+      }
+      setStatus("Importing suggestions file...");
+      try {
+        const run = await api(`/api/runs/${currentRunId}/suggestions/import-file`, {
+          method: "POST",
+        });
+        activeCategoryFilter = "all";
+        renderRun(run);
+        await loadRuns();
+        setStatus("Suggestions file imported.");
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    }
+
+    async function submitSuggestionUpdate(suggestionId, changes, successMessage) {
+      if (!currentRunId) {
+        return;
+      }
+      try {
+        const run = await api(`/api/runs/${currentRunId}/suggestions/${suggestionId}`, {
+          method: "POST",
+          body: JSON.stringify(changes),
+        });
+        renderRun(run);
+        await loadRuns();
+        setStatus(successMessage);
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    }
+
+    async function publishRun() {
+      if (!currentRunId) {
+        return;
+      }
+      const previousLabel = publishBtn.textContent;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      publishBtn.disabled = true;
+      publishBtn.textContent = "Publishing...";
+      setStatus("Publishing accepted changes...", "loading");
+      await nextFrame();
+      try {
+        const run = await api(`/api/runs/${currentRunId}/publish`, {
+          method: "POST",
+          body: JSON.stringify({ sync_before_publish: true }),
+        });
+        renderRun(run);
+        await loadRuns();
+        setStatus("Accepted edits published. Pending and rejected suggestions remain in the queue.", "success");
+      } catch (error) {
+        setStatus(error.message, "error");
+        if (currentRun) {
+          renderPublishState(currentRun);
+        }
+      } finally {
+        publishBtn.textContent = previousLabel;
+      }
+    }
+
+    function renderRunList(runs) {
+      if (!runs.length) {
+        runListNode.innerHTML = '<div class="small">No review runs yet.</div>';
+        return;
+      }
+      runListNode.innerHTML = "";
+      runs.forEach((run) => {
+        const button = document.createElement("button");
+        button.className = "secondary";
+        button.textContent = `${truncate(run.source_path, 42)} | ${run.counts.pending} pending | ${run.counts.accepted} accepted`;
+        button.addEventListener("click", () => openRun(run.id));
+        runListNode.appendChild(button);
+      });
+    }
+
+    function renderRun(run) {
+      currentRun = run;
+      currentRunId = run.id;
+      promptDirty = true;
+      sourcePathInput.value = run.source_path;
+      stagedTextNode.value = run.staged_text || "";
+      previewTextNode.value = run.preview_text || "";
+      renderQueueBadges(run);
+      renderQueueDone(run);
+      renderMeta(run);
+      renderImportMeta(run);
+      renderRejectedHistoryMeta(run);
+      renderDocumentMeta(run);
+      renderSuggestionFilters(run);
+      renderSuggestions(run);
+      renderPublishState(run);
+      refreshRunBtn.disabled = false;
+      importFileBtn.disabled = false;
+      viewDocumentsBtn.disabled = false;
+      setPromptButtonsDisabled(false);
+      if (promptVisible) {
+        loadRunPrompt().catch((error) => setStatus(error.message, true));
+      }
+    }
+
+    function renderNoRunState() {
+      queueBadgesNode.innerHTML = '<div class="badge">No active run</div>';
+      queueDoneNode.className = "done-box";
+      queueDoneNode.innerHTML = "";
+      runWarningNode.className = "warning-box";
+      runWarningNode.innerHTML = "";
+      runMetaNode.innerHTML = "<div>Select a .tex file and click Stage Latest File to begin.</div>";
+      importMetaNode.innerHTML = "<div>No suggestions file yet.</div>";
+      rejectedHistoryMetaNode.textContent = "No active file yet.";
+      publishHelpNode.textContent = "Click import after report is done. Click publish when you're ready to apply the changes.";
+      suggestionFiltersNode.innerHTML = "";
+      suggestionListNode.className = "empty";
+      suggestionListNode.innerHTML = "No active review run yet.";
+      stagedTextNode.value = "";
+      previewTextNode.value = "";
+      documentMetaNode.innerHTML = "<div>No active run.</div>";
+      publishBtn.disabled = true;
+      importFileBtn.disabled = true;
+      viewDocumentsBtn.disabled = true;
+      refreshRunBtn.disabled = true;
+      setPromptButtonsDisabled(true);
+    }
+
+    function renderQueueBadges(run) {
+      const counts = run.counts;
+      const badges = [
+        `${counts.total} total`,
+        `${counts.pending} pending`,
+        `${counts.accepted} accepted`,
+        `${counts.rejected} rejected`,
+      ];
+      if (run.source_changed_locally) {
+        badges.push("Source changed");
+      }
+      queueBadgesNode.innerHTML = badges
+        .map((text) => `<div class="badge">${escapeHtml(text)}</div>`)
+        .join("");
+    }
+
+    function renderQueueDone(run) {
+      if (run.suggestions.length && run.counts.pending === 0) {
+        queueDoneNode.className = "done-box open";
+        queueDoneNode.innerHTML = `
+          <div><strong>All done.</strong></div>
+          <div>Every suggestion in this run has been reviewed.</div>
+        `;
+        return;
+      }
+      queueDoneNode.className = "done-box";
+      queueDoneNode.innerHTML = "";
+    }
+
+    function renderMeta(run) {
+      runMetaNode.innerHTML = `
+        <div><strong>Source:</strong> ${escapeHtml(run.source_path)}</div>
+        <div><strong>Staged copy:</strong> ${escapeHtml(run.staged_path)}</div>
+        <div><strong>Suggestions file:</strong> ${escapeHtml(run.suggestions_path)}</div>
+      `;
+      if (run.source_changed_locally) {
+        runWarningNode.className = "warning-box open";
+        runWarningNode.innerHTML = `
+          <div><strong>Source changed after staging.</strong></div>
+          <div>Dropbox or Overleaf updated the source file during review. Publish will try a conservative rebase onto the latest source and stop only if one of the accepted suggestions becomes ambiguous.</div>
+        `;
+      } else {
+        runWarningNode.className = "warning-box";
+        runWarningNode.innerHTML = "";
+      }
+    }
+
+    function renderImportMeta(run) {
+      importMetaNode.innerHTML = `
+        <div><strong>Suggestions file:</strong> ${escapeHtml(run.suggestions_path)}</div>
+        <div><strong>File present:</strong> ${run.suggestions_file_exists ? "yes" : "no"}</div>
+      `;
+    }
+
+    function renderRejectedHistoryMeta(run) {
+      const count = Number(run.rejected_history_count || 0);
+      rejectedHistoryMetaNode.textContent = count
+        ? `Saved rejected suggestions for this file: ${count}. Turn on Ignore Rejected History to tell the agent not to repeat them.`
+        : "No saved rejected suggestions for this file yet.";
+    }
+
+    function renderPublishState(run) {
+      publishBtn.disabled = !run.has_publishable_suggestions;
+      publishHelpNode.textContent = "Click import after report is done. Click publish when you're ready to apply the changes.";
+    }
+
+    function renderDocumentMeta(run) {
+      documentMetaNode.innerHTML = `
+        <div><strong>Source:</strong> ${escapeHtml(run.source_path)}</div>
+        <div><strong>Staged copy:</strong> ${escapeHtml(run.staged_path)}</div>
+        <div><strong>Suggestions file:</strong> ${escapeHtml(run.suggestions_path)}</div>
+      `;
+    }
+
+    function renderSuggestionFilters(run) {
+      const counts = {
+        all: run.suggestions.length,
+        grammar: 0,
+        style: 0,
+        content: 0,
+      };
+      run.suggestions.forEach((suggestion) => {
+        if (counts[suggestion.category] !== undefined) {
+          counts[suggestion.category] += 1;
+        }
+      });
+      const filters = [
+        ["all", `All (${counts.all})`],
+        ["grammar", `Grammar (${counts.grammar})`],
+        ["style", `Style (${counts.style})`],
+        ["content", `Content (${counts.content})`],
+      ];
+      suggestionFiltersNode.innerHTML = filters
+        .map(([key, label]) => {
+          const active = activeCategoryFilter === key ? "active" : "";
+          return `<button class="filter-chip ${active}" data-filter="${key}">${escapeHtml(label)}</button>`;
+        })
+        .join("");
+
+      suggestionFiltersNode.querySelectorAll("button[data-filter]").forEach((button) => {
+        button.addEventListener("click", () => {
+          activeCategoryFilter = button.dataset.filter;
+          renderSuggestionFilters(currentRun);
+          renderSuggestions(currentRun);
+        });
+      });
+    }
+
+    function renderSuggestions(run) {
+      if (!run.suggestions.length) {
+        suggestionListNode.className = "empty";
+        suggestionListNode.innerHTML = "No imported suggestions yet.";
+        return;
+      }
+
+      const filtered = run.suggestions.filter((suggestion) => {
+        return activeCategoryFilter === "all" || suggestion.category === activeCategoryFilter;
+      });
+
+      if (!filtered.length) {
+        suggestionListNode.className = "empty";
+        suggestionListNode.innerHTML = "No suggestions in this category for the active run.";
+        return;
+      }
+
+      suggestionListNode.className = "suggestion-list";
+      suggestionListNode.innerHTML = filtered.map((suggestion, index) => {
+        const diff = buildDiffHtml(suggestion.original_text, suggestion.replacement_text);
+        const contextBefore = escapeHtml((suggestion.context_before || "").slice(-140));
+        const contextAfter = escapeHtml((suggestion.context_after || "").slice(0, 140));
+        return `
+          <div class="suggestion-card" data-suggestion-id="${suggestion.id}">
+            <div class="suggestion-head">
+              <div class="suggestion-title">
+                <strong>#${index + 1}</strong>
+                <span class="pill ${escapeHtml(suggestion.status)}">${escapeHtml(suggestion.status)}</span>
+                <span class="pill ${escapeHtml(suggestion.category)}">${escapeHtml(suggestion.category)}</span>
+              </div>
+              <div class="row">
+                <button class="secondary" data-action="save" data-id="${suggestion.id}">Save Edit</button>
+                <button class="accept" data-action="accept" data-id="${suggestion.id}">Accept</button>
+                <button class="reject" data-action="reject" data-id="${suggestion.id}">Reject</button>
+                <button class="secondary" data-action="reset" data-id="${suggestion.id}">Reset</button>
+              </div>
+            </div>
+
+            <div class="small">Why: ${escapeHtml(suggestion.rationale || "No rationale provided.")}</div>
+
+            <div class="suggestion-edit-grid">
+              <div class="diff-grid">
+                <div class="diff-label">Original</div>
+                <div class="diff-box diff-before">${diff.beforeHtml}</div>
+                <div class="diff-label">Current Suggested Replacement</div>
+                <div class="diff-box diff-after">${diff.afterHtml}</div>
+              </div>
+
+              <div class="field">
+                <label>Edit Replacement Text</label>
+                <textarea class="replacement-editor" data-id="${suggestion.id}">${escapeHtml(suggestion.replacement_text)}</textarea>
+              </div>
+            </div>
+
+            <div class="small">Context: ${contextBefore}<strong>[target]</strong>${contextAfter}</div>
+          </div>
+        `;
+      }).join("");
+
+      suggestionListNode.querySelectorAll("button[data-action]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          const suggestionId = button.dataset.id;
+          const action = button.dataset.action;
+          const draft = getSuggestionDraft(suggestionId);
+          if (!draft) {
+            setStatus("Could not read the current suggestion draft.", true);
+            return;
+          }
+          if (action === "save") {
+            await submitSuggestionUpdate(
+              suggestionId,
+              { replacement_text: draft.replacement_text },
+              "Suggestion edits saved."
+            );
+          } else if (action === "accept") {
+            await submitSuggestionUpdate(
+              suggestionId,
+              { status: "accepted", replacement_text: draft.replacement_text },
+              "Suggestion accepted."
+            );
+          } else if (action === "reject") {
+            await submitSuggestionUpdate(
+              suggestionId,
+              { status: "rejected", replacement_text: draft.replacement_text },
+              "Suggestion rejected."
+            );
+          } else if (action === "reset") {
+            await submitSuggestionUpdate(
+              suggestionId,
+              { status: "pending", replacement_text: draft.replacement_text },
+              "Suggestion reset to pending."
+            );
+          }
+        });
+      });
+    }
+
+    function getSuggestionDraft(suggestionId) {
+      const editor = suggestionListNode.querySelector(`textarea[data-id="${suggestionId}"]`);
+      if (!editor) {
+        return null;
+      }
+      return {
+        replacement_text: editor.value,
+      };
+    }
+
+    function buildDiffHtml(original, replacement) {
+      const originalTokens = tokenize(original);
+      const replacementTokens = tokenize(replacement);
+      const matrix = buildLcsMatrix(originalTokens, replacementTokens);
+      const operations = backtrackDiff(originalTokens, replacementTokens, matrix);
+
+      let beforeHtml = "";
+      let afterHtml = "";
+      for (const op of operations) {
+        if (op.type === "equal") {
+          beforeHtml += escapeHtml(op.value);
+          afterHtml += escapeHtml(op.value);
+        } else if (op.type === "remove") {
+          beforeHtml += `<span class="diff-removed">${escapeHtml(op.value)}</span>`;
+        } else if (op.type === "add") {
+          afterHtml += `<span class="diff-added">${escapeHtml(op.value)}</span>`;
+        }
+      }
+      return { beforeHtml, afterHtml };
+    }
+
+    function tokenize(value) {
+      return String(value).match(/\s+|\\[A-Za-z@]+|[A-Za-z0-9_'-]+|./g) || [];
+    }
+
+    function buildLcsMatrix(a, b) {
+      const rows = a.length + 1;
+      const cols = b.length + 1;
+      const matrix = Array.from({ length: rows }, () => Array(cols).fill(0));
+      for (let i = a.length - 1; i >= 0; i -= 1) {
+        for (let j = b.length - 1; j >= 0; j -= 1) {
+          if (a[i] === b[j]) {
+            matrix[i][j] = matrix[i + 1][j + 1] + 1;
+          } else {
+            matrix[i][j] = Math.max(matrix[i + 1][j], matrix[i][j + 1]);
+          }
+        }
+      }
+      return matrix;
+    }
+
+    function backtrackDiff(a, b, matrix) {
+      const ops = [];
+      let i = 0;
+      let j = 0;
+      while (i < a.length && j < b.length) {
+        if (a[i] === b[j]) {
+          ops.push({ type: "equal", value: a[i] });
+          i += 1;
+          j += 1;
+        } else if (matrix[i + 1][j] >= matrix[i][j + 1]) {
+          ops.push({ type: "remove", value: a[i] });
+          i += 1;
+        } else {
+          ops.push({ type: "add", value: b[j] });
+          j += 1;
+        }
+      }
+      while (i < a.length) {
+        ops.push({ type: "remove", value: a[i] });
+        i += 1;
+      }
+      while (j < b.length) {
+        ops.push({ type: "add", value: b[j] });
+        j += 1;
+      }
+      return ops;
+    }
+
+    function truncate(value, maxLength) {
+      if (value.length <= maxLength) {
+        return value;
+      }
+      return `...${value.slice(value.length - maxLength + 3)}`;
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function setPromptButtonsDisabled(disabled) {
+      copyPromptBtn.disabled = disabled;
+      togglePromptBtn.disabled = disabled;
+      copyStagedPathBtn.disabled = disabled;
+      copySuggestionsPathBtn.disabled = disabled;
+    }
+
+    function updateQuickModeLabel() {
+      quickModeLabel.textContent = quickModeCheckbox.checked ? "Quick" : "Teams";
+    }
+
+    function renderPromptVisibility() {
+      promptPanelNode.classList.toggle("open", promptVisible);
+      togglePromptBtn.textContent = promptVisible ? "Hide Full Prompt" : "Show Full Prompt";
+    }
+
+    function markPromptDirty() {
+      promptDirty = true;
+      if (promptVisible) {
+        schedulePromptRefresh();
+      }
+    }
+
+    function schedulePromptRefresh() {
+      clearTimeout(promptRefreshTimer);
+      promptRefreshTimer = setTimeout(() => {
+        const loader = currentRunId ? loadRunPrompt : loadPromptTemplate;
+        loader().catch((error) => setStatus(error.message, true));
+      }, 350);
+    }
+
+    function getSelectedReviewDimensions() {
+      const selected = [];
+      if (grammarCheckbox.checked) selected.push("grammar");
+      if (styleCheckbox.checked) selected.push("style");
+      if (contentCheckbox.checked) selected.push("content");
+      return selected;
+    }
+
+    function getPromptSettings() {
+      return {
+        quick_mode: quickModeCheckbox.checked,
+        review_dimensions: getSelectedReviewDimensions(),
+        use_rejected_history: useRejectedHistoryCheckbox.checked,
+        extra_instructions: extraInstructionsNode.value.trim(),
+      };
+    }
+
+    function hasPromptBrief() {
+      return getSelectedReviewDimensions().length > 0 || extraInstructionsNode.value.trim().length > 0;
+    }
+
+    function savePromptSettings() {
+      const settings = {
+        quickMode: quickModeCheckbox.checked,
+        grammar: grammarCheckbox.checked,
+        style: styleCheckbox.checked,
+        content: contentCheckbox.checked,
+        useRejectedHistory: useRejectedHistoryCheckbox.checked,
+        extraInstructions: extraInstructionsNode.value,
+      };
+      localStorage.setItem(REVIEW_SETTINGS_KEY, JSON.stringify(settings));
+    }
+
+    function loadPromptSettings() {
+      const raw = localStorage.getItem(REVIEW_SETTINGS_KEY);
+      if (!raw) {
+        return;
+      }
+      try {
+        const settings = JSON.parse(raw);
+        quickModeCheckbox.checked = settings.quickMode !== false;
+        grammarCheckbox.checked = settings.grammar !== false;
+        styleCheckbox.checked = settings.style !== false;
+        contentCheckbox.checked = settings.content !== false;
+        useRejectedHistoryCheckbox.checked = settings.useRejectedHistory === true;
+        extraInstructionsNode.value = settings.extraInstructions || "";
+      } catch (error) {
+        // Ignore corrupted local state.
+      }
+    }
+
+    function handlePromptSettingsChange() {
+      savePromptSettings();
+      updateQuickModeLabel();
+      if (!hasPromptBrief()) {
+        promptTemplateNode.value = "Choose at least one review type, or leave them all unchecked and write a custom brief in Instructions.";
+        promptDirty = true;
+        setStatus("Choose at least one review type, or leave them all unchecked and write a custom brief in Instructions.", true);
+        return;
+      }
+      markPromptDirty();
+    }
+
+    async function togglePromptVisibility() {
+      promptVisible = !promptVisible;
+      renderPromptVisibility();
+      if (!promptVisible) {
+        return;
+      }
+      if (!hasPromptBrief()) {
+        setStatus("Choose at least one review type, or leave them all unchecked and write a custom brief in Instructions.", true);
+        promptVisible = false;
+        renderPromptVisibility();
+        return;
+      }
+      try {
+        const loader = currentRunId ? loadRunPrompt : loadPromptTemplate;
+        if (promptDirty || !promptTemplateNode.value) {
+          await loader();
+        }
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    }
+
+    async function copyRunPrompt() {
+      if (!currentRunId) {
+        setStatus("Create or open a review run first.", true);
+        return;
+      }
+      if (!hasPromptBrief()) {
+        setStatus("Choose at least one review type, or leave them all unchecked and write a custom brief in Instructions.", true);
+        return;
+      }
+      try {
+        await loadRunPrompt();
+        await copyText(promptTemplateNode.value);
+        setStatus("Review prompt copied. Paste it into Codex or Claude and run it there.");
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    }
+
+    async function copyStagedPath() {
+      if (!currentRun || !currentRun.staged_path) {
+        setStatus("Create or open a review run first.", true);
+        return;
+      }
+      try {
+        await copyText(currentRun.staged_path);
+        setStatus("Staged file path copied.");
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    }
+
+    async function copySuggestionsPath() {
+      if (!currentRun || !currentRun.suggestions_path) {
+        setStatus("Create or open a review run first.", true);
+        return;
+      }
+      try {
+        await copyText(currentRun.suggestions_path);
+        setStatus("Suggestions file path copied.");
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    }
+
+    async function copyText(value) {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(value);
+        return;
+      }
+      const tempNode = document.createElement("textarea");
+      tempNode.value = value;
+      tempNode.style.position = "fixed";
+      tempNode.style.opacity = "0";
+      document.body.appendChild(tempNode);
+      tempNode.focus();
+      tempNode.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(tempNode);
+      if (!ok) {
+        throw new Error("Clipboard copy failed. Select the prompt text manually and copy it.");
+      }
+    }
+
+    function openDocumentsView() {
+      if (!currentRun) {
+        return;
+      }
+      documentOverlay.classList.add("open");
+    }
+
+    function closeDocumentsView() {
+      documentOverlay.classList.remove("open");
+    }
+
+    function openRunsDrawer() {
+      runsOverlay.classList.add("open");
+      runsDrawer.classList.add("open");
+    }
+
+    function closeRunsDrawer() {
+      runsOverlay.classList.remove("open");
+      runsDrawer.classList.remove("open");
+    }
+
+    createRunBtn.addEventListener("click", createRun);
+    refreshRunBtn.addEventListener("click", refreshCurrentRun);
+    viewDocumentsBtn.addEventListener("click", openDocumentsView);
+    closeDocumentsBtn.addEventListener("click", closeDocumentsView);
+    toggleRunsBtn.addEventListener("click", openRunsDrawer);
+    closeRunsBtn.addEventListener("click", closeRunsDrawer);
+    refreshRunsBtn.addEventListener("click", loadRuns);
+    runsOverlay.addEventListener("click", closeRunsDrawer);
+    importFileBtn.addEventListener("click", importSuggestionsFile);
+    publishBtn.addEventListener("click", publishRun);
+    copyPromptBtn.addEventListener("click", copyRunPrompt);
+    togglePromptBtn.addEventListener("click", togglePromptVisibility);
+    copyStagedPathBtn.addEventListener("click", copyStagedPath);
+    copySuggestionsPathBtn.addEventListener("click", copySuggestionsPath);
+    grammarCheckbox.addEventListener("change", handlePromptSettingsChange);
+    styleCheckbox.addEventListener("change", handlePromptSettingsChange);
+    contentCheckbox.addEventListener("change", handlePromptSettingsChange);
+    useRejectedHistoryCheckbox.addEventListener("change", handlePromptSettingsChange);
+    quickModeCheckbox.addEventListener("change", handlePromptSettingsChange);
+    extraInstructionsNode.addEventListener("input", handlePromptSettingsChange);
+    documentOverlay.addEventListener("click", (event) => {
+      if (event.target === documentOverlay) {
+        closeDocumentsView();
+      }
+    });
+
+    (async function init() {
+      try {
+        loadPromptSettings();
+        updateQuickModeLabel();
+        renderPromptVisibility();
+        renderNoRunState();
+        await loadRuns();
+        setStatus("Ready.");
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    })();
+  </script>
+</body>
+</html>

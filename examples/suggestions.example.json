@@ -1,0 +1,14 @@
+[
+  {
+    "original_text": "This paper aims to provide an analysis of the main mechanism.",
+    "replacement_text": "This paper analyzes the main mechanism.",
+    "rationale": "Uses a stronger verb and removes nominalized phrasing.",
+    "category": "style"
+  },
+  {
+    "original_text": "It is important to note that the identification strategy relies on exogenous variation.",
+    "replacement_text": "The identification strategy relies on exogenous variation.",
+    "rationale": "Removes verbal scaffolding without changing meaning.",
+    "category": "style"
+  }
+]
